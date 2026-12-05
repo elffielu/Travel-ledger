@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>旅遊記帳本</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="旅遊記帳">
+<meta name="theme-color" content="#e7f4fd">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;800&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: friendly, light, tidy — a personal travel spending notebook, sibling of the 多幣別分帳本.
+   IDEA: a pastel passport of receipts; every trip is a stamped page, the grand total sits on the cover.
+   PICTURE: the pink cover slip with the big grand total, then trip "stamp" cards with budget meters.
+   COLOUR and TYPE: sky-blue ground, baby-pink slip, butter-yellow rates; Nunito numbers, Noto Sans TC text.
+   LAYOUT: phone = one column + floating add + bottom sheets; desktop = trips grid / list left, summary right. */
+:root{color-scheme:light dark;
+--bg:light-dark(#e7f4fd,#18202e);--ink:light-dark(#2b3852,#edf2fa);--card:light-dark(#ffffff,#212b3c);
+--line:light-dark(#d3e8f6,#33405a);--mute:light-dark(#6a7891,#9fb0c8);
+--pink:light-dark(#ffdfe9,#3d2a39);--pinkd:light-dark(#d9547f,#ff9bbb);
+--yel:light-dark(#fff3c6,#37331f);--sky:light-dark(#bfe3fa,#2a4560);
+--field:light-dark(#f4f9fd,#1b2433);--pos:light-dark(#2f8a63,#7fdcb0);
+--c1:light-dark(#8cc8f0,#4f86b3);--c2:light-dark(#f7a8c2,#b0607e);--c3:light-dark(#f5d76e,#a8903a);--c4:light-dark(#a9dcc3,#4f8d72);--c5:light-dark(#c9b8f0,#7a68a8);--c6:light-dark(#d5dbe3,#56637a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;overflow-x:clip}
+.num{font-family:Nunito,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+h1{font:800 clamp(26px,4vw,40px)/1.1 Nunito,"Noto Sans TC",sans-serif;margin:0}
+h2{font:700 19px/1.3 Nunito,"Noto Sans TC",sans-serif;margin:0}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{position:sticky;top:0;z-index:15;background:color-mix(in srgb,var(--bg) 90%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.topin{max-width:1240px;margin:0 auto;padding:10px max(4vw,14px);padding-top:max(10px,env(safe-area-inset-top));display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.topin .lbl{font-size:13px;color:var(--mute);font-weight:700}
+.topin .gt{font:800 22px/1.1 Nunito,sans-serif;color:var(--pinkd)}
+.topin .sp{flex:1}
+.sync{font-size:13px;color:var(--mute);display:inline-flex;align-items:center;gap:6px}
+.sync i{width:9px;height:9px;border-radius:50%;background:#9cc9e8}
+.sync.ok i{background:#5cc49a}.sync.busy i{background:#f2c94c}.sync.bad i{background:var(--pinkd)}
+.seg{display:inline-flex;background:var(--card);border-radius:999px;padding:3px;gap:2px;border:1px solid var(--line)}
+.seg button{min-height:32px;border:0;border-radius:999px;padding:0 10px;background:transparent;font-weight:700;font-size:13px;color:var(--mute)}
+.seg button[aria-pressed=true]{background:var(--sky);color:var(--ink)}
+.wrap{max-width:1240px;margin:0 auto;padding:clamp(16px,3vw,36px) max(4vw,14px) 110px}
+.banner{background:var(--yel);border-radius:14px;padding:10px 14px;margin-bottom:14px;font-size:14px}
+.banner[hidden]{display:none}
+</style>
+<header class="top">
+  <div class="topin">
+    <span class="lbl">目前總花費</span><span id="gt" class="gt num">—</span>
+    <span class="sp"></span>
+    <span class="seg" id="dispSeg" aria-label="顯示幣別"></span>
+    <span id="sync" class="sync"><i></i><span>載入中…</span></span>
+  </div>
+</header>
+
+<style>
+.layout{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+.side{display:grid;gap:16px;align-content:start}
+@media(min-width:980px){.layout{grid-template-columns:minmax(0,1.6fr) minmax(330px,1fr);gap:24px}.side{position:sticky;top:76px;order:2}.main{order:1}}
+.slip{background:var(--pink);border-radius:24px;padding:clamp(18px,3vw,26px);position:relative;overflow:hidden;min-height:190px}
+.slip::before,.slip::after{content:"";position:absolute;border-radius:50%;pointer-events:none}
+.slip::before{width:180px;height:180px;right:-50px;top:-70px;background:var(--sky)}
+.slip::after{width:100px;height:100px;right:80px;top:-44px;background:var(--yel)}
+.slip>*{position:relative;z-index:1}
+.pill{display:inline-flex;border-radius:999px;padding:3px 12px;font-size:13px;font-weight:700;background:var(--card);color:var(--pinkd)}
+.big{font:800 clamp(40px,9vw,58px)/1.05 Nunito,sans-serif;margin-top:14px}
+.alt{color:var(--mute);font-size:14px}
+.stats{display:flex;gap:6px 16px;flex-wrap:wrap;margin-top:12px;font-size:14px}
+.stats b{font-family:Nunito,sans-serif}
+.card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:16px}
+.card.y{background:var(--yel);border-color:transparent}
+details.card>summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:32px}
+details.card>summary::-webkit-details-marker{display:none}
+details.card>summary::after{content:"＋";color:var(--mute);font-weight:700}
+details.card[open]>summary::after{content:"－"}
+details.card[open]>summary{margin-bottom:10px}
+.mini{color:var(--mute);font-size:14px;font-weight:400}
+.rate{display:grid;grid-template-columns:4.4em minmax(0,1fr) 2.8em;gap:8px;align-items:center;margin-top:8px}
+.note{font-size:13px;color:var(--mute);margin:10px 0 0}
+.status{font-size:13px;color:var(--mute)}
+.status b{color:var(--ink);font-weight:600}
+button,select,input{font:inherit;font-size:16px;color:var(--ink)}
+button{min-height:44px;border-radius:14px;border:1px solid var(--line);background:var(--card);padding:0 14px;cursor:pointer;font-weight:500}
+button:hover{border-color:var(--pinkd)}
+button.ghost{background:transparent}
+button.x{min-height:40px;width:40px;padding:0;color:var(--mute);background:transparent;border-color:transparent}
+input{min-height:44px;border:1px solid var(--line);border-radius:12px;background:var(--field);padding:6px 10px;width:100%}
+.card.y input{background:var(--card)}
+:focus-visible{outline:3px solid var(--pinkd);outline-offset:2px}
+.listhead{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin:4px 0 10px}
+.tools{display:flex;gap:6px;flex-wrap:wrap}
+.tools button{min-height:38px;font-size:14px;padding:0 12px}
+/* trips grid */
+.trips{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
+.trip{display:grid;gap:8px;text-align:left;padding:16px;border-radius:22px;background:var(--card);border:1px solid var(--line);min-height:150px;align-content:start}
+.trip .tn{font:700 19px/1.25 "Noto Sans TC",sans-serif}
+.trip .td{font-size:13px;color:var(--mute)}
+.trip .tt{font:800 26px/1.1 Nunito,sans-serif}
+.trip.new{border:2px dashed var(--line);background:transparent;color:var(--pinkd);font-weight:700;font-size:17px;place-content:center;text-align:center}
+.trip.new:hover{background:var(--pink)}
+.meter{height:8px;border-radius:99px;background:var(--field);overflow:hidden}
+.meter i{display:block;height:100%;background:var(--c1);border-radius:99px}
+.meter.over i{background:var(--pinkd)}
+.mt{font-size:12px;color:var(--mute);display:flex;justify-content:space-between;gap:6px}
+.mt .over{color:var(--pinkd);font-weight:700}
+.catbar{display:flex;height:10px;border-radius:99px;overflow:hidden;background:var(--field)}
+.catbar i{height:100%}
+.empty{padding:36px 16px;text-align:center;color:var(--mute)}
+</style>
+
+<div class="wrap">
+  <div id="banner" class="banner" hidden></div>
+
+  <!-- HOME -->
+  <section id="home">
+    <div class="layout">
+      <aside class="side">
+        <section class="slip">
+          <span class="pill" id="rateBadge">每日匯率</span>
+          <div style="margin-top:12px;font-weight:700">交換學期旅遊總花費</div>
+          <div id="homeBig" class="big num">—</div>
+          <div id="homeAlt" class="alt num"></div>
+          <div id="homeStats" class="stats"></div>
+        </section>
+        <details class="card" id="catCard" open>
+          <summary><h2>花在哪裡</h2><span class="mini">全部旅程</span></summary>
+          <div id="homeCats"></div>
+        </details>
+        <details class="card y" id="rateCard">
+          <summary><h2>今日匯率</h2><span class="mini num" id="rateMini"></span></summary>
+          <div class="rate"><span>1 EUR =</span><input id="rTWD" class="num" type="number" step="0.0001" inputmode="decimal" aria-label="歐元兌台幣"><span>TWD</span></div>
+          <div class="rate"><span>1 EUR =</span><input id="rGBP" class="num" type="number" step="0.0001" inputmode="decimal" aria-label="歐元兌英鎊"><span>GBP</span></div>
+          <div class="rate"><span>1 EUR =</span><input id="rUSD" class="num" type="number" step="0.0001" inputmode="decimal" aria-label="歐元兌美元"><span>USD</span></div>
+          <div class="rate"><span>1 GBP =</span><span id="gbpTwd" class="num" style="text-align:right;padding-right:11px"></span><span>TWD</span></div>
+          <div class="rate"><span>1 USD =</span><span id="usdTwd" class="num" style="text-align:right;padding-right:11px"></span><span>TWD</span></div>
+          <p id="rateStatus" class="status" style="margin:12px 0 0"></p>
+          <button id="autoRate" class="ghost" style="margin-top:10px" hidden>恢復自動匯率</button>
+          <p class="note">有網路時匯率每天自動更新。手動改匯率會鎖定成你填的數字。所有旅程都用同一組匯率換算。</p>
+        </details>
+      </aside>
+      <main class="main">
+        <div class="listhead">
+          <h2>旅程 <span id="tripCount" class="mini"></span></h2>
+          <div class="tools"><button id="backup" class="ghost">備份 / 匯入</button></div>
+        </div>
+        <div id="trips" class="trips"><p class="empty">載入中…</p></div>
+      </main>
+    </div>
+  </section>
+
+<style>
+.back{display:inline-flex;align-items:center;gap:4px;min-height:40px;border:0;background:transparent;padding:0 4px;color:var(--pinkd);font-weight:700;margin-bottom:6px}
+.thead{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap}
+.list{background:var(--card);border:1px solid var(--line);border-radius:22px;overflow:hidden}
+.grp{display:flex;justify-content:space-between;align-items:center;padding:12px 16px 6px;font-size:13px;color:var(--mute);font-weight:700;background:var(--field)}
+.item{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:12px;align-items:center;width:100%;min-height:64px;padding:10px 16px;border:0;border-top:1px solid var(--line);border-radius:0;background:transparent;text-align:left}
+.item:hover{background:var(--field)}
+.grp+.item{border-top:0}
+.ic{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;font:700 16px "Noto Sans TC",sans-serif;color:#2b3852}
+.item b{font-weight:500;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.item .meta{font-size:13px;color:var(--mute);display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.item .amt{text-align:right;font:800 17px Nunito,sans-serif}
+.item .amt small{display:block;font-size:12px;font-weight:500;color:var(--mute)}
+.item.zero .amt{color:var(--mute)}
+.addbar{display:block;width:100%;min-height:58px;margin-top:10px;border:2px dashed var(--line);border-radius:18px;background:transparent;color:var(--pinkd);font-weight:700;font-size:17px}
+.addbar:hover{background:var(--pink);border-color:var(--pinkd)}
+.fab{position:fixed;right:max(18px,env(safe-area-inset-right));bottom:calc(18px + env(safe-area-inset-bottom));width:62px;height:62px;border-radius:50%;border:0;background:var(--pinkd);color:#fff;font-size:30px;font-weight:400;box-shadow:0 8px 22px #d9547f55;z-index:20}
+@media(min-width:980px){.fab{display:none}}
+.legend{display:grid;gap:6px;margin-top:12px;font-size:14px}
+.legend div{display:grid;grid-template-columns:12px minmax(0,1fr) auto auto;gap:8px;align-items:center}
+.legend i{width:12px;height:12px;border-radius:4px}
+.legend .pc{color:var(--mute);font-size:12px;width:3em;text-align:right}
+</style>
+
+  <!-- TRIP -->
+  <section id="tripView" hidden>
+    <button class="back" id="backBtn">‹ 所有旅程</button>
+    <div class="layout">
+      <aside class="side">
+        <section class="slip">
+          <div class="thead"><div><h1 id="tName"></h1><div id="tDates" class="alt" style="margin-top:4px"></div></div><button id="editTrip" class="ghost" style="min-height:38px;font-size:14px;background:var(--card)">編輯旅程</button></div>
+          <div id="tBig" class="big num"></div>
+          <div id="tAlt" class="alt num"></div>
+          <div id="tBudget" style="margin-top:14px"></div>
+        </section>
+        <section class="card">
+          <h2>花在哪裡</h2>
+          <div id="tCats" style="margin-top:12px"></div>
+        </section>
+      </aside>
+      <main class="main">
+        <div class="listhead"><h2>花費明細 <span id="tCount" class="mini"></span></h2></div>
+        <div id="tList" class="list"></div>
+        <button id="addRow" class="addbar">＋ 新增一筆</button>
+        <p class="note">一起付的錢可以填「÷ 幾人」，系統只算你那一份。金額可以填 0（免費門票）或負數（退款、折扣）。</p>
+      </main>
+    </div>
+  </section>
+</div>
+<button id="fab" class="fab" aria-label="新增一筆" hidden>＋</button>
+
+<style>
+dialog{border:0;padding:0;background:var(--card);color:var(--ink);width:100%;max-width:520px;border-radius:26px;max-height:92dvh;overflow:auto}
+dialog::backdrop{background:#2b385277}
+@media(max-width:639px){dialog{margin:auto 0 0;max-width:none;border-radius:26px 26px 0 0;padding-bottom:env(safe-area-inset-bottom)}dialog[open]{animation:up .22s ease}@keyframes up{from{transform:translateY(40px);opacity:.4}}}
+.sheet{padding:18px 20px 20px;display:grid;gap:16px}
+.grab{width:40px;height:5px;border-radius:3px;background:var(--line);margin:0 auto -4px}
+@media(min-width:640px){.grab{display:none}}
+.f>span{display:block;font-size:13px;font-weight:700;color:var(--mute);margin-bottom:6px}
+.bigin{font:800 32px Nunito,sans-serif;min-height:58px;text-align:right}
+.opts{display:flex;flex-wrap:wrap;gap:8px}
+.opt{min-height:44px;border-radius:999px;padding:0 16px;background:var(--field);font-weight:500}
+.opt[aria-pressed=true]{background:var(--sky);border-color:var(--sky);font-weight:700}
+.opt.cur[aria-pressed=true]{background:var(--yel);border-color:var(--yel)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.share{font-size:13px;color:var(--mute);margin-top:6px}
+.acts{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.acts .sp{flex:1}
+.save{background:var(--pinkd);border-color:var(--pinkd);color:#fff;font-weight:700;min-width:110px}
+.del{color:var(--pinkd);border-color:transparent;background:transparent}
+.err{color:var(--pinkd);font-size:14px;min-height:1em;margin:0}
+textarea{width:100%;min-height:200px;font:13px/1.4 ui-monospace,Menlo,monospace;border:1px solid var(--line);border-radius:12px;padding:10px;background:var(--field);color:var(--ink)}
+</style>
+<dialog id="edit" aria-labelledby="editTitle">
+  <form class="sheet" id="editForm" method="dialog">
+    <div class="grab"></div>
+    <div style="display:flex;justify-content:space-between;align-items:center"><h2 id="editTitle">新增一筆</h2><button type="button" class="x" id="editX" aria-label="關閉">✕</button></div>
+    <label class="f"><span>金額</span><input id="fAmt" class="bigin num" type="text" inputmode="decimal" autocomplete="off" placeholder="0"></label>
+    <div class="f"><span>幣別</span><div class="opts" id="fCur"></div></div>
+    <label class="f"><span>項目</span><input id="fDesc" type="text" placeholder="例如：晚餐、門票" autocomplete="off"></label>
+    <div class="f"><span>分類</span><div class="opts" id="fCat"></div></div>
+    <div class="two">
+      <label class="f"><span>÷ 幾人（只算我的份）</span><input id="fDiv" class="num" type="number" min="1" step="1" inputmode="numeric" value="1"></label>
+      <label class="f"><span>日期（可不填）</span><input id="fDate" type="date"></label>
+    </div>
+    <div class="share" id="fShare"></div>
+    <p class="err" id="fErr"></p>
+    <div class="acts"><button type="button" class="del" id="fDel">刪除</button><span class="sp"></span><button type="button" class="ghost" id="fCancel">取消</button><button type="submit" class="save">儲存</button></div>
+  </form>
+</dialog>
+
+<dialog id="tripDlg" aria-labelledby="tripDlgTitle">
+  <form class="sheet" id="tripForm" method="dialog">
+    <div class="grab"></div>
+    <div style="display:flex;justify-content:space-between;align-items:center"><h2 id="tripDlgTitle">新增旅程</h2><button type="button" class="x" id="tripX" aria-label="關閉">✕</button></div>
+    <label class="f"><span>旅程名稱</span><input id="gName" type="text" placeholder="例如：荷蘭" autocomplete="off"></label>
+    <div class="two">
+      <label class="f"><span>出發</span><input id="gStart" type="date"></label>
+      <label class="f"><span>回來</span><input id="gEnd" type="date"></label>
+    </div>
+    <label class="f"><span>預算（台幣，可不填）</span><input id="gBudget" class="num" type="number" min="0" step="1" inputmode="numeric" placeholder="例如 15000"></label>
+    <p class="err" id="gErr"></p>
+    <div class="acts"><button type="button" class="del" id="gDel">刪除旅程</button><span class="sp"></span><button type="button" class="ghost" id="gCancel">取消</button><button type="submit" class="save">儲存</button></div>
+  </form>
+</dialog>
+
+<dialog id="dlg">
+  <div class="sheet">
+    <div class="grab"></div>
+    <h2>備份 / 匯入</h2>
+    <p class="note" style="margin:0">資料只存在這個瀏覽器裡。建議每趟旅行後按「下載備份檔」存到檔案 App 或雲端硬碟；換手機或換瀏覽器時，用「從檔案匯入」或把備份內容貼進來按「匯入」。</p>
+    <div class="acts"><button id="dlgDown" class="ghost">下載備份檔</button><button id="dlgFile" class="ghost">從檔案匯入</button><input id="fileIn" type="file" accept=".json,application/json,text/plain" hidden></div>
+    <p id="lastBk" class="status" style="margin:0"></p>
+    <textarea id="dlgText" spellcheck="false" placeholder="把備份內容貼在這裡"></textarea>
+    <p id="dlgMsg" class="status" style="margin:0"></p>
+    <div class="acts"><button id="dlgCopy" class="ghost">複製目前內容</button><span class="sp"></span><button id="dlgClose" class="ghost">關閉</button><button id="dlgImport" class="save">匯入</button></div>
+  </div>
+</dialog>
+
+<script>
+{
+const CURS=['TWD','EUR','GBP','USD'],SYM={TWD:'NT$',EUR:'€',GBP:'£',USD:'US$'};
+const CATS=[['flight','機票','機','--c1'],['stay','住宿','住','--c5'],['move','交通','交','--c4'],['ticket','景點門票','票','--c3'],['eat','吃吃買買','吃','--c2'],['other','其他','他','--c6']];
+const CATM=Object.fromEntries(CATS.map(c=>[c[0],c]));
+const DEF_RATES={TWD:35.61,GBP:0.834,USD:1.11,date:'2026-12-03',src:'預設'};
+const uid=()=>Math.random().toString(36).slice(2,9);
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const okDate=s=>/^\d{4}-\d{2}-\d{2}$/.test(s||'')?s:'';
+
+let state={trips:[],display:'TWD',manual:null},auto={...DEF_RATES},liveRates=null,loaded=false;
+let saveTimer=null,dirty=false,curTrip=null;
+
+const cleanItem=i=>({id:String(i.id||uid()),cat:CATM[i.cat]?i.cat:'other',desc:String(i.desc||''),amt:isNaN(+i.amt)?0:+i.amt,cur:CURS.includes(i.cur)?i.cur:'EUR',div:Math.max(1,Math.round(+i.div)||1),date:okDate(i.date)});
+const clean=s=>({trips:(Array.isArray(s.trips)?s.trips:[]).map(t=>({id:String(t.id||uid()),name:String(t.name||'未命名旅程'),start:okDate(t.start),end:okDate(t.end),budget:+t.budget>0?+t.budget:null,items:(Array.isArray(t.items)?t.items:[]).map(cleanItem)})),
+  display:CURS.includes(s.display)?s.display:'TWD',
+  manual:s.manual&&['TWD','GBP','USD'].every(c=>+s.manual[c]>0)?{TWD:+s.manual.TWD,GBP:+s.manual.GBP,USD:+s.manual.USD}:null});
+
+const rates=()=>state.manual||liveRates||auto;
+const perEUR=c=>c==='EUR'?1:+rates()[c]||NaN;
+const conv=(v,f,t)=>v/perEUR(f)*perEUR(t);
+const fmt=(v,c,d)=>(v<0?'−':'')+SYM[c]+Math.abs(v).toLocaleString('zh-Hant',{minimumFractionDigits:c==='TWD'?0:2,maximumFractionDigits:c==='TWD'?0:(d||2)});
+const share=it=>it.amt/(it.div||1);
+const tripTotal=(t,c)=>t.items.reduce((s,it)=>s+conv(share(it),it.cur,c),0);
+const catTotals=(items,c)=>{const o={};CATS.forEach(k=>o[k[0]]=0);items.forEach(it=>o[it.cat]+=conv(share(it),it.cur,c));return o};
+const md=s=>s?(+s.slice(5,7))+'/'+(+s.slice(8,10)):'';
+const range=t=>t.start?(t.end&&t.end!==t.start?`${t.start.slice(0,4)} · ${md(t.start)}–${md(t.end)}`:`${t.start.slice(0,4)} · ${md(t.start)}`):'未填日期';
+const nights=t=>{if(!t.start||!t.end)return 0;return Math.round((Date.UTC(...t.end.split('-').map((v,i)=>i==1?v-1:+v))-Date.UTC(...t.start.split('-').map((v,i)=>i==1?v-1:+v)))/864e5)+1};
+const sorted=()=>[...state.trips].sort((a,b)=>(a.start||'9999').localeCompare(b.start||'9999'));
+const setSync=(c,t)=>{$('sync').className='sync '+c;$('sync').lastElementChild.textContent=t};
+const banner=t=>{$('banner').hidden=!t;$('banner').textContent=t||''};
+
+/* ---------- saving (this browser) ---------- */
+const KEY='travelbook-v1',RKEY='travelbook-rates',BKEY='travelbook-lastbackup';
+function changed(){dirty=true;setSync('busy','儲存中…');clearTimeout(saveTimer);saveTimer=setTimeout(flush,300)}
+function flush(){
+  saveTimer=null;
+  try{localStorage.setItem(KEY,JSON.stringify(clean(state)));dirty=false;setSync('ok','已儲存在這台裝置')}
+  catch(e){setSync('bad','儲存失敗');banner('這個瀏覽器不能儲存資料（可能是無痕模式）。請用一般模式開啟，並記得下載備份。')}
+}
+/* ---------- top + display currency ---------- */
+function renderTop(){
+  const D=state.display,all=state.trips.reduce((s,t)=>s+tripTotal(t,D),0);
+  $('gt').textContent=loaded||state.trips.length?fmt(all,D):'—';
+  $('dispSeg').innerHTML=CURS.map(c=>`<button data-c="${c}" aria-pressed="${c===D}">${c}</button>`).join('');
+  return all;
+}
+$('dispSeg').onclick=e=>{const b=e.target.closest('[data-c]');if(!b)return;state.display=b.dataset.c;render();changed()};
+
+function catBlock(items,D){
+  const ct=catTotals(items,D),tot=Object.values(ct).reduce((a,b)=>a+Math.max(b,0),0);
+  if(!items.length)return '<p class="mini" style="margin:0">還沒有花費。</p>';
+  return `<div class="catbar">${CATS.map(k=>ct[k[0]]>0&&tot?`<i style="width:${ct[k[0]]/tot*100}%;background:var(${k[3]})"></i>`:'').join('')}</div>
+  <div class="legend">${CATS.filter(k=>Math.abs(ct[k[0]])>0.004).map(k=>`<div><i style="background:var(${k[3]})"></i><span>${k[1]}</span><span class="num">${fmt(ct[k[0]],D)}</span><span class="pc num">${tot?Math.round(Math.max(ct[k[0]],0)/tot*100):0}%</span></div>`).join('')}</div>`;
+}
+function budgetBlock(t,small){
+  if(!t.budget)return small?'':'<p class="mini" style="margin:0">沒有設定預算 · 按「編輯旅程」可以加</p>';
+  const used=tripTotal(t,'TWD'),p=used/t.budget,left=t.budget-used;
+  return `<div class="meter ${p>1?'over':''}"><i style="width:${Math.min(p,1)*100}%"></i></div>
+  <div class="mt" style="margin-top:5px"><span>預算 NT$${t.budget.toLocaleString()}</span><span class="${p>1?'over':''}">${p>1?'超出 '+fmt(-left,'TWD'):'剩 '+fmt(left,'TWD')}</span></div>`;
+}
+
+/* ---------- home ---------- */
+function renderHome(){
+  const D=state.display,all=renderTop(),others=CURS.filter(c=>c!==D);
+  $('homeBig').textContent=fmt(all,D);
+  $('homeAlt').textContent='≈ '+others.map(c=>fmt(conv(all,D,c),c)).join(' · ');
+  const n=state.trips.length,items=state.trips.flatMap(t=>t.items),days=state.trips.reduce((s,t)=>s+nights(t),0);
+  $('homeStats').innerHTML=`<span><b>${n}</b> 趟旅程</span><span><b>${days}</b> 天</span><span><b>${items.length}</b> 筆</span>${days?`<span>平均每天 <b>${fmt(all/days,D)}</b></span>`:''}`;
+  $('homeCats').innerHTML=catBlock(items,D);
+  $('tripCount').textContent=n?`· ${n} 趟`:'';
+  $('trips').innerHTML=sorted().map(t=>{const tt=tripTotal(t,D);return `<button class="trip" data-id="${esc(t.id)}">
+    <span class="tn">${esc(t.name)}</span><span class="td">${esc(range(t))} · ${t.items.length} 筆</span>
+    <span class="tt num">${fmt(tt,D)}</span>${budgetBlock(t,true)}</button>`}).join('')+`<button class="trip new" id="newTrip">＋ 新增旅程</button>`;
+}
+$('trips').addEventListener('click',e=>{if(e.target.closest('#newTrip'))return openTrip(null);const b=e.target.closest('.trip');if(b)location.hash='t-'+b.dataset.id});
+
+/* ---------- trip page ---------- */
+function renderTrip(){
+  const t=state.trips.find(x=>x.id===curTrip);if(!t){location.hash='';return}
+  const D=state.display,tot=tripTotal(t,D);renderTop();
+  $('tName').textContent=t.name;$('tDates').textContent=range(t)+(nights(t)?` · ${nights(t)} 天`:'');
+  $('tBig').textContent=fmt(tot,D);
+  $('tAlt').textContent='≈ '+CURS.filter(c=>c!==D).map(c=>fmt(conv(tot,D,c),c)).join(' · ');
+  $('tBudget').innerHTML=budgetBlock(t,false);
+  $('tCats').innerHTML=catBlock(t.items,D);
+  $('tCount').textContent=t.items.length?`· ${t.items.length} 筆`:'';
+  if(!t.items.length){$('tList').innerHTML='<p class="empty">還沒有記錄，按「新增一筆」開始。</p>';return}
+  const ct=catTotals(t.items,D);let h='';
+  for(const k of CATS){
+    const its=t.items.filter(i=>i.cat===k[0]);if(!its.length)continue;
+    h+=`<div class="grp"><span>${k[1]} · ${its.length}</span><span class="num">${fmt(ct[k[0]],D)}</span></div>`;
+    for(const it of its){
+      const s=share(it),meta=[it.date?md(it.date):'',it.div>1?`${fmt(it.amt,it.cur,3)} ÷ ${it.div}`:''].filter(Boolean).join(' · ');
+      h+=`<button class="item ${s===0?'zero':''}" data-id="${esc(it.id)}"><span class="ic" style="background:var(${k[3]})">${k[2]}</span>
+      <span><b>${esc(it.desc||'（未命名）')}</b>${meta?`<span class="meta">${esc(meta)}</span>`:''}</span>
+      <span class="amt num">${s===0?'免費':fmt(s,it.cur,3)}${it.cur!==D&&s?`<small>≈ ${fmt(conv(s,it.cur,D),D)}</small>`:''}</span></button>`;
+    }
+  }
+  $('tList').innerHTML=h;
+}
+$('tList').addEventListener('click',e=>{const b=e.target.closest('.item');if(b)openEdit(b.dataset.id)});
+$('backBtn').onclick=()=>{location.hash=''};
+
+/* ---------- router ---------- */
+function route(){
+  const m=location.hash.match(/^#t-([a-z0-9]+)$/);curTrip=m?m[1]:null;
+  const inTrip=curTrip&&state.trips.some(t=>t.id===curTrip);
+  $('home').hidden=!!inTrip;$('tripView').hidden=!inTrip;$('fab').hidden=!inTrip;
+  if(!inTrip)curTrip=null;render();window.scrollTo(0,0);
+}
+window.addEventListener('hashchange',route);
+function render(){if(curTrip)renderTrip();else renderHome();renderRates()}
+
+/* ---------- item editor ---------- */
+let draft=null,delArm=0;const ed=$('edit');
+const opt=(list,sel,cls='')=>list.map(([v,t])=>`<button type="button" class="opt ${cls}" data-v="${esc(v)}" aria-pressed="${sel(v)}">${esc(t)}</button>`).join('');
+function paintEdit(){
+  $('fCur').innerHTML=opt(CURS.map(c=>[c,SYM[c]+' '+c]),v=>v===draft.cur,'cur');
+  $('fCat').innerHTML=opt(CATS.map(k=>[k[0],k[1]]),v=>v===draft.cat);
+  const a=parseFloat(String($('fAmt').value).replace(/[, ]/g,'')),n=Math.max(1,parseInt($('fDiv').value)||1);
+  $('fShare').textContent=!isNaN(a)&&a!==0?`我的份 ${fmt(a/n,draft.cur,3)}${draft.cur!==state.display?` ≈ ${fmt(conv(a/n,draft.cur,state.display),state.display)}`:''}`:'';
+}
+function openEdit(id){
+  const t=state.trips.find(x=>x.id===curTrip);if(!t)return;
+  const it=id&&t.items.find(i=>i.id===id),last=t.items[t.items.length-1];
+  draft=it?{...it}:{id:null,cat:last?last.cat:'eat',desc:'',amt:'',cur:last?last.cur:'EUR',div:1,date:''};
+  $('editTitle').textContent=it?'編輯這筆':'新增一筆';
+  $('fAmt').value=it?it.amt:'';$('fDesc').value=draft.desc;$('fDate').value=draft.date;$('fDiv').value=draft.div;
+  $('fDel').hidden=!it;$('fDel').textContent='刪除';delArm=0;$('fErr').textContent='';
+  paintEdit();ed.showModal();if(!it)setTimeout(()=>$('fAmt').focus(),60);
+}
+$('fCur').onclick=e=>{const b=e.target.closest('.opt');if(b){draft.cur=b.dataset.v;paintEdit()}};
+$('fCat').onclick=e=>{const b=e.target.closest('.opt');if(b){draft.cat=b.dataset.v;paintEdit()}};
+$('fAmt').addEventListener('input',paintEdit);$('fDiv').addEventListener('input',paintEdit);
+const closeEdit=()=>{ed.close();draft=null};
+$('editX').onclick=closeEdit;$('fCancel').onclick=closeEdit;ed.addEventListener('click',e=>{if(e.target===ed)closeEdit()});
+$('editForm').addEventListener('submit',e=>{
+  e.preventDefault();const t=state.trips.find(x=>x.id===curTrip);if(!t)return closeEdit();
+  const raw=String($('fAmt').value).replace(/[, ]/g,''),a=parseFloat(raw);
+  if(raw===''||isNaN(a)){$('fErr').textContent='請輸入金額（免費就填 0）。';$('fAmt').focus();return}
+  const rec=cleanItem({id:draft.id||uid(),cat:draft.cat,desc:$('fDesc').value.trim(),amt:Math.round(a*1000)/1000,cur:draft.cur,div:$('fDiv').value,date:$('fDate').value});
+  const i=t.items.findIndex(x=>x.id===rec.id);if(i>=0)t.items[i]=rec;else t.items.push(rec);
+  closeEdit();render();changed();
+});
+$('fDel').onclick=()=>{
+  if(Date.now()-delArm>3000){delArm=Date.now();$('fDel').textContent='再按一次確認刪除';return}
+  const t=state.trips.find(x=>x.id===curTrip);t.items=t.items.filter(x=>x.id!==draft.id);closeEdit();render();changed();
+};
+$('addRow').onclick=()=>openEdit(null);$('fab').onclick=()=>openEdit(null);
+
+/* ---------- trip editor ---------- */
+let tDraft=null,tDelArm=0;const td=$('tripDlg');
+function openTrip(id){
+  const t=id&&state.trips.find(x=>x.id===id);tDraft=t?t.id:null;
+  $('tripDlgTitle').textContent=t?'編輯旅程':'新增旅程';
+  $('gName').value=t?t.name:'';$('gStart').value=t?t.start:'';$('gEnd').value=t?t.end:'';$('gBudget').value=t&&t.budget?t.budget:'';
+  $('gDel').hidden=!t;$('gDel').textContent='刪除旅程';tDelArm=0;$('gErr').textContent='';
+  td.showModal();if(!t)setTimeout(()=>$('gName').focus(),60);
+}
+$('editTrip').onclick=()=>openTrip(curTrip);
+const closeTrip=()=>td.close();
+$('tripX').onclick=closeTrip;$('gCancel').onclick=closeTrip;td.addEventListener('click',e=>{if(e.target===td)closeTrip()});
+$('tripForm').addEventListener('submit',e=>{
+  e.preventDefault();const name=$('gName').value.trim();
+  if(!name){$('gErr').textContent='請填旅程名稱。';return}
+  let s=$('gStart').value,en=$('gEnd').value;if(s&&en&&en<s)[s,en]=[en,s];
+  const b=+$('gBudget').value>0?+$('gBudget').value:null;
+  if(tDraft){const t=state.trips.find(x=>x.id===tDraft);Object.assign(t,{name,start:s,end:en,budget:b});closeTrip();render()}
+  else{const t={id:uid(),name,start:s,end:en,budget:b,items:[]};state.trips.push(t);closeTrip();location.hash='t-'+t.id}
+  changed();
+});
+$('gDel').onclick=()=>{
+  const t=state.trips.find(x=>x.id===tDraft);
+  if(Date.now()-tDelArm>3000){tDelArm=Date.now();$('gDel').textContent=`再按一次刪除（含 ${t.items.length} 筆）`;return}
+  state.trips=state.trips.filter(x=>x.id!==tDraft);closeTrip();location.hash='';route();changed();
+};
+
+/* ---------- rates ---------- */
+function renderRates(){
+  const r=rates();
+  for(const c of ['TWD','GBP','USD'])if(document.activeElement!==$('r'+c))$('r'+c).value=(+r[c]).toFixed(4);
+  $('gbpTwd').textContent=(r.TWD/r.GBP).toFixed(4);$('usdTwd').textContent=(r.TWD/r.USD).toFixed(4);
+  $('rateMini').textContent=`€1 = NT$${(+r.TWD).toFixed(2)}`;
+  $('autoRate').hidden=!state.manual;
+  if(state.manual){$('rateBadge').textContent='手動匯率';$('rateStatus').textContent='目前使用手動填的匯率。'}
+  else{const a=liveRates||auto;$('rateBadge').textContent='每日匯率 '+md(a.date||'');$('rateStatus').innerHTML=`匯率日期 <b>${esc(a.date)}</b> · 來源 ${esc(a.src||'')}`}
+}
+let rTimer;
+['rTWD','rGBP','rUSD'].forEach(id=>$(id).addEventListener('input',e=>{
+  const v=parseFloat(e.target.value);if(!(v>0))return;
+  const base=rates();state.manual={TWD:+base.TWD,GBP:+base.GBP,USD:+base.USD,[id.slice(1)]:v};
+  if(curTrip)renderTrip();else renderHome();clearTimeout(rTimer);rTimer=setTimeout(renderRates,800);changed();
+}));
+$('autoRate').onclick=()=>{state.manual=null;render();changed()};
+async function tryLive(){
+  try{const r=await fetch('https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/eur.min.json');const j=await r.json();
+    if(j&&j.eur&&j.eur.twd>0&&j.eur.gbp>0&&j.eur.usd>0){
+      liveRates={TWD:j.eur.twd,GBP:j.eur.gbp,USD:j.eur.usd,date:j.date,src:'fawazahmed0 currency-api（即時）'};render();
+      try{localStorage.setItem(RKEY,JSON.stringify(liveRates))}catch(e){}
+    }}catch(e){}
+}
+
+/* ---------- backup ---------- */
+const dlg=$('dlg');
+const showLast=()=>{let t='';try{t=localStorage.getItem(BKEY)||''}catch(e){}$('lastBk').textContent=t?'上次下載備份：'+t:'還沒下載過備份檔。'};
+$('backup').onclick=()=>{$('dlgText').value='';$('dlgMsg').textContent='';showLast();dlg.showModal()};
+$('dlgDown').onclick=()=>{
+  const blob=new Blob([JSON.stringify(clean(state),null,1)],{type:'application/json'}),a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);a.download='旅遊記帳本備份-'+today()+'.json';document.body.appendChild(a);a.click();
+  setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);
+  try{localStorage.setItem(BKEY,today())}catch(e){}showLast();$('dlgMsg').textContent='已下載備份檔。';
+};
+$('dlgFile').onclick=()=>$('fileIn').click();
+$('fileIn').onchange=async e=>{const f=e.target.files[0];if(!f)return;$('dlgText').value=await f.text();e.target.value='';$('dlgImport').click()};
+$('dlgClose').onclick=()=>dlg.close();dlg.addEventListener('click',e=>{if(e.target===dlg)dlg.close()});
+$('dlgCopy').onclick=async()=>{const t=JSON.stringify(clean(state),null,1);$('dlgText').value=t;try{await navigator.clipboard.writeText(t);$('dlgMsg').textContent='已複製目前內容。'}catch(e){$('dlgText').select();$('dlgMsg').textContent='請手動複製（已全選）。'}};
+$('dlgImport').onclick=()=>{
+  try{const raw=$('dlgText').value,a=raw.indexOf('{'),z=raw.lastIndexOf('}');if(a<0||z<a)throw 0;
+    const s=JSON.parse(raw.slice(a,z+1));if(!Array.isArray(s.trips))throw 0;
+    state=clean(s);route();changed();flush();$('dlgMsg').textContent=`匯入成功：${state.trips.length} 趟旅程。`;
+  }catch(e){$('dlgMsg').textContent='格式不對，無法匯入。請確認整段都有貼上。'}
+};
+
+if(matchMedia('(min-width:980px)').matches)$('rateCard').open=true;
+const SEED={trips:[],display:"TWD",manual:null};
+try{
+  const s=localStorage.getItem(KEY);
+  state=clean(s?JSON.parse(s):SEED);
+  const r=JSON.parse(localStorage.getItem(RKEY)||'null');if(r&&+r.TWD>0&&+r.GBP>0&&+r.USD>0)auto=r;
+  if(!s)localStorage.setItem(KEY,JSON.stringify(state));
+  setSync('ok','已儲存在這台裝置');
+}catch(e){state=clean(SEED);setSync('bad','無法儲存');banner('這個瀏覽器不能儲存資料（可能是無痕模式）。請用一般模式開啟。')}
+loaded=true;
+try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+route();tryLive();
+}
+</script>
+</body>
+</html>
